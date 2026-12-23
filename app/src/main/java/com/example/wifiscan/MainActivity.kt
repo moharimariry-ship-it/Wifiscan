@@ -1,6 +1,8 @@
 package com.example.wifiscan
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.*
 import java.net.*
@@ -10,18 +12,38 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
-        val button = Button(this).apply { text = "Scan WiFi" }
+        val prefs = getPreferences(MODE_PRIVATE)
+        val found = ConcurrentHashMap.newKeySet<String>()
+
+        val scanButton = Button(this).apply { text = "Scan WiFi" }
+        val saveButton = Button(this).apply { text = "Tanda semua sebagai dikenali" }
+        val routerButton = Button(this).apply { text = "Buka router (untuk blok)" }
         val output = TextView(this).apply { textSize = 16f }
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 32, 32, 32)
-            addView(button)
+            addView(scanButton)
+            addView(saveButton)
+            addView(routerButton)
             addView(output)
         }
         setContentView(ScrollView(this).apply { addView(layout) })
 
-        button.setOnClickListener {
-            button.isEnabled = false
+        saveButton.setOnClickListener {
+            prefs.edit().putStringSet("known", HashSet(found)).apply()
+            saveButton.text = "Disimpan"
+        }
+
+        routerButton.setOnClickListener {
+            val prefix = found.firstOrNull()?.substringBeforeLast(".") ?: "192.168.0"
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$prefix.1")))
+        }
+
+        scanButton.setOnClickListener {
+            scanButton.isEnabled = false
+            saveButton.text = "Tanda semua sebagai dikenali"
+            found.clear()
             output.text = "Sedang scan...\n"
             thread {
                 val ip = NetworkInterface.getNetworkInterfaces().toList()
@@ -38,7 +60,10 @@ class MainActivity : Activity() {
                         if (p.waitFor() == 0) {
                             val name = InetAddress.getByName(host).canonicalHostName
                             val me = if (host == ip) " (telefon ini)" else ""
-                            runOnUiThread { output.append("$host  $name$me\n") }
+                            found.add(host)
+                            val known = prefs.getStringSet("known", emptySet())!!
+                            val tag = if (host in known) "" else "  ⚠️ BARU"
+                            runOnUiThread { output.append("$host  $name$me$tag\n") }
                         }
                     }
                     pool.shutdown()
@@ -46,7 +71,7 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     output.append(if (ip == null) "Sambung ke WiFi dulu." else "Selesai.")
-                    button.isEnabled = true
+                    scanButton.isEnabled = true
                 }
             }
         }
