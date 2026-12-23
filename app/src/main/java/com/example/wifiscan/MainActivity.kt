@@ -18,8 +18,7 @@ class MainActivity : Activity() {
         val scanButton = Button(this).apply { text = "Scan WiFi" }
         val saveButton = Button(this).apply { text = "Tanda semua sebagai dikenali" }
         val routerButton = Button(this).apply { text = "Buka router (untuk blok)" }
-        val output = TextView(this).apply { textSize = 16f }
-
+        val output = TextView(this).apply { textSize = 16f; setTextIsSelectable(true) }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 32, 32, 32)
